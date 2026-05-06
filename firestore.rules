@@ -1,0 +1,183 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin') || 
+        isCeo()
+      );
+    }
+
+    function isCeo() {
+      return isSignedIn() && (
+        request.auth.token.email == 'andreiaalvesbarbosa06@gmail.com' ||
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'ceo')
+      );
+    }
+
+    function isModerator() {
+      return isSignedIn() && (
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'moderator') || 
+        isAdmin()
+      );
+    }
+
+    // --- Users ---
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) 
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+      allow update: if (isOwner(userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'bio', 'favoriteGames', 
+          'followersCount', 'followingCount',
+          'dailyPostCount', 'dailyCommentCount', 'dailyLikeCount', 'dailyAICount', 'dailyGeneratorCount', 'dailySaveCount', 'dailyChatMessageCount', 'lastChatDate',
+          'monthlySaveCount', 'totalSaveCount', 'lastActivityDate', 'lastActivityMonth',
+          'xp', 'level', 'achievements'
+        ])) || isCeo();
+    }
+
+    // --- Chat ---
+    match /chat/{messageId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() 
+        && (isOwner(incoming().authorId) || incoming().authorId == 'fox-bot')
+        && incoming().text.size() <= 600
+        && incoming().createdAt == request.time;
+      allow delete: if isModerator();
+    }
+
+    // --- Generator Lists ---
+    match /generator_lists/{listId} {
+      allow read: if true;
+      allow write: if isCeo();
+    }
+
+    // --- Update Logs ---
+    match /update_logs/{logId} {
+      allow read: if true;
+      allow create: if isCeo();
+      allow update, delete: if isCeo();
+    }
+
+    // --- Posts ---
+    match /posts/{postId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() 
+        && isOwner(incoming().authorId)
+        && incoming().text.size() <= 600
+        && incoming().images.size() <= 2
+        && incoming().createdAt == request.time;
+      allow update: if (isSignedIn() && (
+        (isOwner(existing().authorId) && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'images'])) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount']))
+      )) || isModerator();
+      allow delete: if isOwner(existing().authorId) || isModerator();
+    }
+
+    // --- Saves ---
+    match /saves/{saveId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() 
+        && isOwner(incoming().authorId)
+        && incoming().description.size() <= 600
+        && incoming().prints.size() <= 3
+        && incoming().createdAt == request.time;
+      allow update: if (isSignedIn() && (
+        (isOwner(existing().authorId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'game', 'team', 'season', 'tactic', 'objective', 'difficulty', 'description', 'prints'])) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']))
+      )) || isAdmin();
+      allow delete: if isOwner(existing().authorId) || isAdmin();
+    }
+
+    // --- Tips ---
+    match /tips/{tipId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() 
+        && isOwner(incoming().authorId)
+        && incoming().text.size() <= 600;
+      allow update: if isOwner(existing().authorId) || isAdmin();
+      allow delete: if isOwner(existing().authorId) || isAdmin();
+    }
+
+    // --- Reports ---
+    match /reports/{reportId} {
+      allow create: if isSignedIn() && isOwner(incoming().reporterId);
+      allow read, delete: if isModerator();
+    }
+
+    // --- Comments ---
+    match /posts/{postId}/comments/{commentId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(incoming().authorId) && incoming().text.size() <= 300;
+      allow delete: if isOwner(existing().authorId) || isModerator();
+    }
+    match /saves/{saveId}/comments/{commentId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(incoming().authorId) && incoming().text.size() <= 300;
+      allow delete: if isOwner(existing().authorId) || isModerator();
+    }
+
+    // --- Likes, Follows, Favorites ---
+    match /likes/{likeId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(incoming().userId);
+      allow delete: if isOwner(existing().userId);
+    }
+    match /follows/{followId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(incoming().followerId);
+      allow delete: if isOwner(existing().followerId);
+    }
+    match /favorites/{favoriteId} {
+      allow read: if isSignedIn() && (isOwner(existing().userId) || isOwner(incoming().userId));
+      allow create: if isSignedIn() && isOwner(incoming().userId);
+      allow delete: if isOwner(existing().userId);
+    }
+
+    // --- Admins ---
+    match /admins/{adminId} {
+      allow read: if isOwner(adminId) || isAdmin();
+      allow create, update: if isCeo();
+      allow delete: if isCeo() || (isAdmin() && existing().role == 'moderator');
+    }
+
+    // --- System ---
+    match /system/permissions {
+      allow read: if isSignedIn();
+      allow write: if isCeo();
+    }
+
+    match /system/config {
+      allow read: if isModerator();
+      allow write: if isCeo();
+    }
+  }
+}

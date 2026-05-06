@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with activity stats",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "bio": { "type": "string" },
+        "favoriteGames": { "type": "array", "items": { "type": "string" } },
+        "followersCount": { "type": "integer" },
+        "followingCount": { "type": "integer" },
+        "isAdmin": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "dailyPostCount": { "type": "integer" },
+        "dailyCommentCount": { "type": "integer" },
+        "dailyLikeCount": { "type": "integer" },
+        "dailyChatMessageCount": { "type": "integer" },
+        "dailyAICount": { "type": "integer" },
+        "dailySaveCount": { "type": "integer" },
+        "monthlySaveCount": { "type": "integer" },
+        "totalSaveCount": { "type": "integer" },
+        "lastActivityDate": { "type": "string" },
+        "lastActivityMonth": { "type": "string" },
+        "dailyGeneratorCount": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "achievements": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "icon": { "type": "string" },
+              "unlockedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    "Post": {
+      "title": "Post",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhoto": { "type": "string" },
+        "text": { "type": "string", "maxLength": 500 },
+        "images": { "type": "array", "items": { "type": "string" }, "maxItems": 2 },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Save": {
+      "title": "Save",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "name": { "type": "string" },
+        "game": { "type": "string" },
+        "team": { "type": "string" },
+        "season": { "type": "string" },
+        "tactic": { "type": "string" },
+        "objective": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "description": { "type": "string", "maxLength": 500 },
+        "prints": { "type": "array", "items": { "type": "string" }, "maxItems": 3 },
+        "likesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Tip": {
+      "title": "Tip",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "text": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Report": {
+      "title": "Report",
+      "properties": {
+        "id": { "type": "string" },
+        "targetId": { "type": "string" },
+        "targetType": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Real-time message in the general chat",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhoto": { "type": "string" },
+        "text": { "type": "string", "maxLength": 300 },
+        "image": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isBot": { "type": "boolean" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "User profiles" },
+    "/chat/{messageId}": { "schema": "ChatMessage", "description": "General community chat" },
+    "/posts/{postId}": { "schema": "Post", "description": "Legacy social feed" },
+    "/saves/{saveId}": { "schema": "Save", "description": "Game saves" },
+    "/tips/{tipId}": { "schema": "Tip", "description": "Management tips" },
+    "/reports/{reportId}": { "schema": "Report", "description": "Content reports" },
+    "generator_lists/{listId}": {
+      "schema": "GeneratorLists",
+      "description": "Lists used for the offline challenge generator."
+    },
+    "update_logs/{logId}": {
+      "schema": "UpdateLog",
+      "description": "Log of system updates and list modifications."
+    }
+  },
+  "entities": {
+    "GeneratorLists": {
+      "title": "Generator Lists",
+      "description": "Data for the offline challenge generator",
+      "type": "object",
+      "properties": {
+        "times": { "type": "array", "items": { "type": "string" } },
+        "objetivos": { "type": "array", "items": { "type": "string" } },
+        "regras": { "type": "array", "items": { "type": "string" } },
+        "estilos": { "type": "array", "items": { "type": "string" } },
+        "dificuldades": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "UpdateLog": {
+      "title": "Update Log",
+      "description": "A record of an update made by an admin",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string" },
+        "adminName": { "type": "string" },
+        "type": { "type": "string", "enum": ["list_update", "system_fix", "news"] },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminId", "type", "description", "createdAt"]
+    }
